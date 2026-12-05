@@ -12,6 +12,7 @@
     "templates",
     "skills",
     "README.md",
+    "README.en.md",
     "LICENSE"
   ],
   "scripts": {
