@@ -41,7 +41,7 @@ AGENTS.md              # managed block: next-step pointer, check commands and me
 
 Qoder projects get a router skill at `init`: it only runs `solmet brief` and follows `Next skill`. Other agents use the `AGENTS.md` managed block.
 
-Pure consultation, code explanation and read-only troubleshooting do not create a task; run `solmet start` only when code or files will change. Commit `.solmet/`, `AGENTS.md` and the generated router skill to the repository: resume and handoff depend on this state. `tasks/INDEX.md` is a generated view; do not edit it.
+Pure consultation, code explanation and read-only troubleshooting do not create a task. For a trivial 1-10 line change in one file (single behavior, reversible, no interface/data/permission/dependency change), the agent proposes doing it directly and skips the task only after you agree; behavior or decision changes made this way are recorded with `solmet remember`. All other changes go through `solmet start`. Commit `.solmet/`, `AGENTS.md` and the generated router skill to the repository: resume and handoff depend on this state. `tasks/INDEX.md` is a generated view; do not edit it.
 
 ## Workflow
 

@@ -41,7 +41,7 @@ AGENTS.md              # 托管块：下一步指针、检查命令与记忆目�
 
 Qoder 项目在 `init` 时生成路由技能：只负责运行 `solmet brief` 并按 `Next skill` 继续。其他 agent 使用 `AGENTS.md` 托管块。
 
-纯咨询、解释代码、只读排查不建任务；只有要产生代码或文件变更时才 `solmet start`。把 `.solmet/`、`AGENTS.md` 和生成的路由技能提交到仓库，中断恢复与交接都依赖这份状态；`tasks/INDEX.md` 是生成视图，不要手改。
+纯咨询、解释代码、只读排查不建任务；1–10 行的单文件可逆小改动会先提议直接改、经你同意后跳过任务（改变行为或决定时用 `solmet remember` 留痕）；其余改动才 `solmet start`。把 `.solmet/`、`AGENTS.md` 和生成的路由技能提交到仓库，中断恢复与交接都依赖这份状态；`tasks/INDEX.md` 是生成视图，不要手改。
 
 ## 工作流
 

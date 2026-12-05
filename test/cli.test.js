@@ -185,7 +185,9 @@ test("init creates memory, agent block and router without copying package assets
   assert.match(agents, /solmet skill/);
   assert.match(agents, /npm run build/);
   assert.match(agents, /纯咨询/);
-  assert.match(agents, /改动不分大小/);
+  assert.match(agents, /trivial/);
+  assert.match(agents, /1–10 行/);
+  assert.match(agents, /solmet remember/);
   assert.match(agents, /确定要改的，仍必须 start/);
   assert.match(agents, /跳过本轮/);
 
@@ -197,6 +199,8 @@ test("init creates memory, agent block and router without copying package assets
   assert.match(router, /solmet brief/);
   assert.match(router, /Next skill/);
   assert.match(router, /咨询/);
+  assert.match(router, /trivial/);
+  assert.match(router, /不要问是否建任务/);
 
   const config = JSON.parse(fs.readFileSync(path.join(cwd, ".solmet", "config.json"), "utf8"));
   assert.equal(config.product, "solmet");
