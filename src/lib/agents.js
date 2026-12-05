@@ -1,0 +1,70 @@
+import fs from "node:fs";
+import path from "node:path";
+import { readText, writeText } from "./fsx.js";
+
+const START = "<!-- solmet:start -->";
+const END = "<!-- solmet:end -->";
+
+const CHECK_LABELS = {
+  build: "构建",
+  typecheck: "类型检查",
+  lint: "静态检查",
+  test: "测试",
+};
+
+export function buildAgentsBlock(config) {
+  const commands = config.commands || {};
+  const commandLines = Object.entries(commands)
+    .filter(([, value]) => value)
+    .map(([name, value]) => `- ${CHECK_LABELS[name] || name}（${name}）：\`${value}\``)
+    .join("\n") || "- 尚未检测到命令；请编辑 .solmet/config.json";
+  return `${START}
+# solmet
+
+本项目使用 solmet 管理任务与记忆：任务状态只在 \`.solmet/tasks/active/<task>/TASK.md\`，长期知识在 \`.solmet/spec/\`、\`.solmet/research/\`、\`.solmet/journal/\`。
+
+## 工作方式
+
+1. 无进行中任务时先分类本轮请求：纯咨询（问流程/用法、解释代码、看日志只读排查且不改文件）直接回答，不运行 \`solmet start\`，不在 \`.solmet\` 写任务状态；用户要求产生变更（新功能、修改、修复）才进入任务流程，改动不分大小；意图模糊或范围不清时先澄清或给方案，排查或澄清后确定要改的，仍必须 start；用户表示本轮不走任务流程时，尊重并只跳过本轮。
+2. 进入任务流程时用用户原话运行 \`solmet start "<需求>"\`；标题由 CLI 自动派生，不需要手动传 \`--title\`。再读它打印的 brief，按输出的“下一步技能（Next skill）”运行 \`solmet skill <name>\` 并执行；**每次状态变化后重新运行 \`solmet brief\`**。建任务不等于开始实现：先完成 grill/spec 和人工确认再写代码。
+3. 已有进行中任务时，询问进度或继续任务先运行 \`solmet brief\`（多个任务用 \`--task\`），按 Next skill 执行。
+4. 人工门只记录用户明确原话；检查结果由 \`solmet check\` 记录。
+5. \`verifying\` 阶段必须加载 \`solmet skill check\`，按 PRD 的人工验收清单核对；\`--app-url\` 可选。未记录人工确认前不得运行 \`gate verified\`。
+6. 用户可见回复用“中文（English/原命令）”，命令放在代码格式中。
+7. 实现前运行基线（\`solmet doctor --baseline\`）；检查失败在未改动文件且基线同样失败时，最多一次诊断就停下来问。
+8. 不要修改人工验收预期或放宽断言来通过检查；不要在没有人工确认时运行 gate 或 archive，也不要创建第二套任务状态。
+9. 不用 sed/perl 改配置，不切换全局 Node；共享构建配置的改动必须经用户同意并记录例外。
+
+## 检查命令
+
+${commandLines}
+
+<!-- solmet:end -->`;
+}
+
+export function upsertAgentsBlock(root, block) {
+  const file = path.join(root, "AGENTS.md");
+  const existing = readText(file, "");
+  if (!existing.trim()) {
+    writeText(file, block + "\n");
+    return file;
+  }
+  const start = existing.indexOf(START);
+  const end = existing.indexOf(END, start);
+  if (start >= 0 && end >= 0) {
+    const next = existing.slice(0, start) + block + existing.slice(end + END.length);
+    writeText(file, next);
+  } else {
+    writeText(file, existing.trimEnd() + "\n\n" + block + "\n");
+  }
+  return file;
+}
+
+export function hasAgentsBlock(root) {
+  const text = readText(path.join(root, "AGENTS.md"), "");
+  return text.includes(START) && text.includes(END);
+}
+
+export function agentsFileExists(root) {
+  return fs.existsSync(path.join(root, "AGENTS.md"));
+}
