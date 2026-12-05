@@ -1,155 +1,155 @@
 # solmet
 
-[English](README.en.md) | **简体中文**
+**English** | [简体中文](README.zh.md)
 
-轻量的任务工作流 + 项目记忆层，供 AI coding agent 在本地项目中按阶段执行任务。单流程、零运行时依赖、所有状态保存在项目内。
+A lightweight task workflow and project memory layer for AI coding agents working in local projects. One flow, zero runtime dependencies, all state inside the project.
 
-## 安装
+## Install
 
 ```bash
 npm i -g solmet
-# 或本地安装
+# or install locally
 npm i -g .
-# 开发时
+# development
 npm link
 ```
 
-需要 Node.js >= 18.17。
+Requires Node.js >= 18.17.
 
-## 快速开始
+## Quick start
 
 ```bash
 cd your-project
 solmet init
-solmet start "列表页增加关键词筛选"
+solmet start "add keyword filter to the list page"
 ```
 
-`init` 会识别包管理器、build/typecheck/lint/test 命令和 git/svn 工作副本（只读），并生成：
+`init` detects the package manager, build/typecheck/lint/test commands and git/svn working copies (read-only), then generates:
 
 ```text
 .solmet/
   config.json
-  spec/                # 长期规则，一个主题一个文件
-  research/            # 当前调查与权衡；decisions/ 按需创建，默认不召回
-  journal/             # 会话日志，按日期
+  spec/                # durable rules, one topic per file
+  research/            # current investigations and tradeoffs; decisions/ is created on demand and not recalled by default
+  journal/             # session log, by date
   tasks/active/
   tasks/archive/
-  tasks/INDEX.md       # CLI 生成的视图，不是事实源
-AGENTS.md              # 托管块：下一步指针、检查命令与记忆目录
-.qoder/skills/solmet/SKILL.md   # Qoder 路由技能（生成物）
+  tasks/INDEX.md       # CLI-generated view, not a source of truth
+AGENTS.md              # managed block: next-step pointer, check commands and memory catalog
+.qoder/skills/solmet/SKILL.md   # Qoder router skill (generated)
 ```
 
-Qoder 项目在 `init` 时生成路由技能：只负责运行 `solmet brief` 并按 `Next skill` 继续。其他 agent 使用 `AGENTS.md` 托管块。
+Qoder projects get a router skill at `init`: it only runs `solmet brief` and follows `Next skill`. Other agents use the `AGENTS.md` managed block.
 
-纯咨询、解释代码、只读排查不建任务；只有要产生代码或文件变更时才 `solmet start`。把 `.solmet/`、`AGENTS.md` 和生成的路由技能提交到仓库，中断恢复与交接都依赖这份状态；`tasks/INDEX.md` 是生成视图，不要手改。
+Pure consultation, code explanation and read-only troubleshooting do not create a task; run `solmet start` only when code or files will change. Commit `.solmet/`, `AGENTS.md` and the generated router skill to the repository: resume and handoff depend on this state. `tasks/INDEX.md` is a generated view; do not edit it.
 
-## 工作流
+## Workflow
 
-只有一条流程：
+There is only one flow:
 
 ```text
 start
-  → grill（按设计树分批追问）
-  → spec（薄合同：问题/方案/人工验收/非目标，深度随改动）
-  → gate spec（人工确认）
-  → implement（先跑基线；在 seam 上 TDD）
-  → check（build/typecheck/lint/test + 失败分类 + 证据）
-  → 人工验收（按 PRD 清单）
-  → gate verified（人工确认）
-  → archive（移动任务 + 写 journal）
+  → grill (batched questions along the design tree)
+  → spec (thin contract: problem/solution/manual acceptance/out-of-scope, depth follows the change)
+  → gate spec (human confirmation)
+  → implement (run the baseline first; TDD at the seam)
+  → check (build/typecheck/lint/test + failure classification + evidence)
+  → manual acceptance (PRD checklist)
+  → gate verified (human confirmation)
+  → archive (move the task + write the journal)
 ```
 
-- 建任务不等于开始实现：规格和人工确认之后才写代码。
-- 人工门只记录用户明确确认；`--confirmation` 必填，`--by` 默认系统用户名。
-- `check` 记录检查日志和失败分类：`new` 阻塞验收；`pre-existing` / `unrelated` 需要 `--allow-pre-existing` 记录例外。
-- `check` 通过后生成 `CHANGES.md`，可直接用作 commit message 或 PR 描述草稿；solmet 不提交、不推送。
-- PRD 改动会使 spec 门禁失效；PRD/CHANGES/checks 改动会使 verified 失效。
+- Creating a task is not starting implementation: write code only after the spec and human confirmation.
+- Human gates only record explicit user confirmation; `--confirmation` is required and `--by` defaults to the OS username.
+- `check` records logs and failure classes: `new` blocks acceptance; `pre-existing` / `unrelated` need `--allow-pre-existing` to record an exception.
+- A passing `check` writes `CHANGES.md`, ready to use as a commit message or PR description draft; solmet never commits or pushes.
+- Editing the PRD invalidates the spec gate; editing the PRD/CHANGES/checks invalidates verified.
 
-## 命令
+## Commands
 
 ```bash
 solmet init [--agent qoder] [--vcs git|svn|none] [--force] [--json]
-solmet start "<任务描述>" [--title ...] [--json]
+solmet start "<task>" [--title ...] [--json]
 solmet status [--task <path>] [--json]
 solmet brief [--task <path>] [--json]
-solmet gate spec --approve [--by <人>] --confirmation "<用户原话>"
-solmet gate spec --reject [--by <人>] --reason "..."
-solmet gate verified --approve [--app-url <URL>] [--by <人>] --confirmation "<用户原话>" [--allow-pre-existing]
+solmet gate spec --approve [--by <person>] --confirmation "<user's exact words>"
+solmet gate spec --reject [--by <person>] --reason "..."
+solmet gate verified --approve [--app-url <URL>] [--by <person>] --confirmation "<user's exact words>" [--allow-pre-existing]
 solmet check [--task <path>] [--json]
-solmet recall "<查询>" [--source memory|archive|all] [--limit N] [--max-chars N] [--json]
-solmet remember --title "<主题>" --summary "<结论与依据>" [--topic <research文件>] [--spec <spec文件>] [--json]
+solmet recall "<query>" [--source memory|archive|all] [--limit N] [--max-chars N] [--json]
+solmet remember --title "<topic>" --summary "<conclusion and rationale>" [--topic <research file>] [--spec <spec file>] [--json]
 solmet archive [--task <path>] [--force] [--json]
 solmet map [--init|--skeleton] [--json]
-solmet doctor [--root <path>] [--deep] [--baseline [--only <名称>|--all]] [--json]
+solmet doctor [--root <path>] [--deep] [--baseline [--only <name>|--all]] [--json]
 solmet skill <name>
 ```
 
-## 检查与基线
+## Checks and baseline
 
-实现前运行 `solmet doctor --baseline`（默认只跑 build，`--only typecheck` 或 `--all` 可选）。它记录命令、退出码、错误摘要、Node/OS、VCS revision、配置哈希和工作区状态。
+Run `solmet doctor --baseline` before implementing (it runs only build by default; `--only typecheck` or `--all` is optional). It records commands, exit codes, error summaries, Node/OS, VCS revision, config hash and working-tree state.
 
-`solmet check` 会把失败分类为本次引入（new）、既有（pre-existing）、无关（unrelated）或待确认（unknown）；只有 new 阻塞验收。既有/无关失败需要 `solmet gate verified --allow-pre-existing`，并在 `CHANGES.md` 的“例外”记录签名和原因。
+`solmet check` classifies failures as introduced by this change (new), pre-existing, unrelated, or unknown; only new blocks acceptance. Pre-existing/unrelated failures need `solmet gate verified --allow-pre-existing`, with the signature and reason recorded under "exceptions" in `CHANGES.md`.
 
-检查日志与基线放在任务目录的 `evidence/`。
+Check logs and baselines live in the task's `evidence/` directory.
 
-## 记忆
+## Memory
 
-- `.solmet/spec/`：长期契约与约定；
-- `.solmet/research/project-context.md`：惰性项目地图，派生缓存，不是事实源；
-- `.solmet/research/`：当前调查与权衡；
-- `.solmet/research/decisions/`：被否/历史方案，默认不召回；
-- `.solmet/journal/`：会话日志，只链接 topic，不复制正文；
-- `AGENTS.md` 的“记忆目录”：最近 10 个 spec/research 主题的标题、一句话和路径。它是生成视图，上限 1.5KB，正文以文件为准；`init`、`remember`、`archive` 后自动刷新。
+- `.solmet/spec/`: durable contracts and conventions;
+- `.solmet/research/project-context.md`: lazy project map, a derived cache, not a source of truth;
+- `.solmet/research/`: current investigations and tradeoffs;
+- `.solmet/research/decisions/`: rejected/historical options, not recalled by default;
+- `.solmet/journal/`: session log that links to topics instead of copying them;
+- The `AGENTS.md` "memory catalog": titles, one-line summaries and paths for the 10 most recent spec/research topics. It is a generated view capped at 1.5KB; files are the source of truth. It refreshes after `init`, `remember` and `archive`.
 
-`solmet recall` 按关键词、中文二元组和引号短语在本地检索：默认搜 `spec/research`（排除 `decisions/`），`--source archive` 搜归档任务的 TASK/PRD/CHANGES，`--source all` 再带上 journal。结果标注 `updated_at`、来源；命中归档任务时附带状态、门禁和检查摘要。结果是历史记录，需核对代码。
+`solmet recall` searches locally by keyword, Chinese bigram and quoted phrase: by default it searches `spec/research` (excluding `decisions/`), `--source archive` searches TASK/PRD/CHANGES of archived tasks, and `--source all` also includes the journal. Results carry `updated_at` and a source; archived hits include status, gates and a check summary. Results are historical records: verify against the code.
 
-`solmet remember` 记录没有任务的讨论、调试结论或架构决定：写一条 journal，可选把摘要写入/创建 `--topic`（research）或 `--spec`（spec）主题；`--summary` 上限 600 字符，超限直接报错，不自动截断。任务内知识仍由 `archive + memory-recording` 负责。
+`solmet remember` records discussions, debugging conclusions or architecture decisions that have no task: it writes a journal entry and optionally writes/creates a `--topic` (research) or `--spec` (spec) topic; `--summary` is capped at 600 characters and fails instead of truncating. Knowledge produced inside a task still belongs to `archive + memory-recording`.
 
-记忆卫生：同一事实变了就替换旧值，不追加、不建 `xxx-v2.md`；主机、ID、日期、命令和错误原文原样保留；计数从 TASK 的结构化 `checks` / `gates` 读取；一个事实一个家。详见 `solmet skill memory-recording`。
+Memory hygiene: when a fact changes, replace the old value in place; do not append or create `xxx-v2.md`. Keep hosts, IDs, dates, commands and error text verbatim. Read counts from the structured `checks` / `gates` in TASK.md. One fact, one home. See `solmet skill memory-recording`.
 
-任务状态只在任务目录的 `TASK.md`；不建全局 ledger，不建 daemon，不建第二套状态。
+Task state lives only in the task's `TASK.md`; there is no global ledger, daemon or second source of state.
 
-archive 时如果产生了可复用知识，先加载 `solmet skill memory-recording`，按它的两个测试决定是否写入 spec/research；不要复制 PRD 正文。
+When archiving, if reusable knowledge was produced, load `solmet skill memory-recording` first and apply its two tests before writing spec/research; do not copy the PRD body.
 
-## 项目地图（惰性，可选）
+## Project map (lazy, optional)
 
-默认不预生成全量项目地图。只有任务需要跨模块导航时，才按需建立：
+No full project map is generated by default. Build one only when a task needs cross-module navigation:
 
 ```bash
-solmet map            # 查看状态、依据 commit、覆盖范围
-solmet map --init     # 只建模板，不扫描仓库
-solmet map --skeleton # 可选：生成一屏静态结构骨架，保留当前事实
+solmet map            # show status, source commit and coverage
+solmet map --init     # create the template only; do not scan the repository
+solmet map --skeleton # optional: generate a one-screen static structure skeleton, keep current facts
 ```
 
-地图只写当前结构事实，不写返工历史、需求决策、验收证据或代码片段；与代码冲突时以代码为准；不参与门禁。
+The map only records current structural facts, never rework history, requirement decisions, acceptance evidence or code snippets. When it conflicts with code, code wins. It never blocks a gate.
 
 ## VCS
 
-solmet 只读识别 git/svn：工作副本根、revision、status、改动文件，用于基线溯源和项目地图。它不执行任何 `git` / `svn` 写操作。
+solmet reads git/svn in a read-only way: working-copy root, revision, status and changed files, used for baseline provenance and the project map. It never runs `git` / `svn` write operations.
 
-## 其他 Agent
+## Other agents
 
-`AGENTS.md` 是唯一通用契约；Qoder 由 `init` 生成路由技能。其他 Agent 按需在自身入口文件加一行指针，例如在 `CLAUDE.md` 写“先读 AGENTS.md，按 `solmet brief` 继续”。solmet 不预建平台矩阵、hooks、升级或迁移命令；没有实际使用场景就不生成任何适配文件。
+`AGENTS.md` is the only universal contract; Qoder gets a router skill from `init`. Other agents add a one-line pointer to their own entry file on demand, for example writing "read AGENTS.md first, then follow `solmet brief`" in `CLAUDE.md`. solmet does not pre-build a platform matrix, hooks, upgrade or migrate commands; without a real scenario it generates no adapter files.
 
-## 边界
+## Boundaries
 
-- 不自动提交、不推送、不创建 PR；
-- 不包含测试用例管理、截图证据或远程验收页面；
-- 不包含自动更新、后台服务或多任务队列；
-- `recall` 只做本地词项、中文二元组和引号短语匹配，不调用 embedding、网络或外部数据库；
-- 所有状态保存在项目内，不使用外部数据库。
+- Does not auto-commit, push or create PRs;
+- Does not include test-case management, screenshot evidence or remote acceptance pages;
+- Does not include auto-update, background services or a multi-task queue;
+- `recall` only performs local term, Chinese bigram and quoted-phrase matching; it does not call embeddings, the network or an external database;
+- All state lives inside the project; no external database.
 
-## 测试
+## Tests
 
 ```bash
 npm test
 ```
 
-测试从 CLI 入口进入，在临时项目中断言任务状态、门禁、检查证据、记忆目录、recall/remember、惰性地图、归档和 doctor 护栏。
+Tests enter through the CLI and assert task state, gates, check evidence, the memory catalog, recall/remember, the lazy map, archive and doctor guards in temporary projects.
 
-## 参考项目
+## References
 
-- [mini-trellis](https://github.com/Tiger-zzZ/mini-trellis)：记忆层语义参考（spec / research / journal 分离，开始时 recall、结束时 remember）。
-- [grill-me](https://github.com/mattpocock/skills/tree/main/skills/productivity/grill-me)：设计树追问方式参考（与同仓库的 `grilling` 配合使用）。
+- [mini-trellis](https://github.com/Tiger-zzZ/mini-trellis): memory-semantics reference (spec / research / journal separation; recall at the start, remember at the end).
+- [grill-me](https://github.com/mattpocock/skills/tree/main/skills/productivity/grill-me): design-tree questioning reference (used with `grilling` from the same repository).
 
-本项目为原创实现，仅在流程组织与记忆语义上参考上述项目，未复用其代码。
+This project is an original implementation. The references influenced workflow organization and memory semantics only; no code was reused.
