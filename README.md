@@ -7,7 +7,7 @@ A lightweight task workflow and project memory layer for AI coding agents workin
 ## Install
 
 ```bash
-npm i -g solmet
+npm i -g @ihupoo/solmet
 # or install locally
 npm i -g .
 # development

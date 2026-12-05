@@ -7,7 +7,7 @@
 ## 安装
 
 ```bash
-npm i -g solmet
+npm i -g @ihupoo/solmet
 # 或本地安装
 npm i -g .
 # 开发时

@@ -1,5 +1,5 @@
 {
-  "name": "solmet",
+  "name": "@ihupoo/solmet",
   "version": "0.2.0",
   "description": "A lightweight task workflow and memory layer for AI coding agents.",
   "type": "module",
