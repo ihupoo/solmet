@@ -130,3 +130,10 @@ npm test
 ```
 
 测试从 CLI 入口进入，在临时项目中断言任务状态、门禁、检查证据、惰性地图、归档和 doctor 行为。
+
+## 参考项目
+
+- [mini-trellis](https://github.com/Tiger-zzZ/mini-trellis)：记忆层语义参考（spec / research / journal 分离，开始时 recall、结束时 remember）。
+- [grill-me](https://github.com/mattpocock/skills/tree/main/skills/productivity/grill-me)：设计树追问方式参考（与同仓库的 `grilling` 配合使用）。
+
+本项目为原创实现，仅在流程组织与记忆语义上参考上述项目，未复用其代码。
