@@ -3,12 +3,13 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { configFile, findProjectRoot, readConfig } from "../lib/config.js";
 import { hasAgentsBlock } from "../lib/agents.js";
+import { CATALOG_END, CATALOG_LIMIT, CATALOG_START, memoryTopics } from "../lib/catalog.js";
 import { activeTasks } from "../lib/memory.js";
 import { ROUTER_AGENT, ROUTER_FILE, ROUTER_SCHEMA, readRouterSchema, routerPath } from "../lib/router.js";
 import { VERSION } from "../lib/version.js";
 import { mapFile, parseMapMeta } from "../lib/map.js";
 import { detectVcsInfo } from "../lib/detect.js";
-import { readJson, readText } from "../lib/fsx.js";
+import { readJson, readText, relative } from "../lib/fsx.js";
 import { SKILL_ROOT } from "../lib/paths.js";
 import { parseArgs, printJson } from "./common.js";
 import { levelBi } from "../lib/labels.js";
@@ -106,6 +107,29 @@ export async function runDoctor(args) {
   rows.push(hasAgentsBlock(root)
     ? { level: "PASS", message: "AGENTS.md 托管块" }
     : { level: "WARN", message: "AGENTS.md 缺少 solmet 托管块" });
+
+  const agentsText = readText(path.join(root, "AGENTS.md"));
+  const catalogStart = agentsText.indexOf(CATALOG_START);
+  const catalogEnd = agentsText.indexOf(CATALOG_END, catalogStart);
+  if (catalogStart >= 0 && catalogEnd > catalogStart) {
+    const bytes = Buffer.byteLength(agentsText.slice(catalogStart, catalogEnd + CATALOG_END.length), "utf8");
+    rows.push(bytes <= CATALOG_LIMIT
+      ? { level: "PASS", message: `AGENTS 记忆目录：${bytes} B` }
+      : { level: "WARN", message: `AGENTS 记忆目录 ${bytes} B 超过 ${CATALOG_LIMIT} B（重跑 solmet init 或精简摘要）` });
+  } else if (hasAgentsBlock(root)) {
+    rows.push({ level: "WARN", message: "AGENTS 记忆目录缺失（重跑 solmet init）" });
+  }
+
+  const largeTopics = memoryTopics(root, Number.MAX_SAFE_INTEGER)
+    .map((topic) => ({ ...topic, bytes: Buffer.byteLength(readText(topic.file), "utf8") }))
+    .filter((topic) => topic.bytes > 4096);
+  if (largeTopics.length) {
+    const names = largeTopics.slice(0, 3).map((topic) => relative(root, topic.file)).join(", ");
+    rows.push({
+      level: "WARN",
+      message: `记忆主题超过 4KB：${names}${largeTopics.length > 3 ? ` 等 ${largeTopics.length} 个` : ""}；建议拆分或压缩`,
+    });
+  }
 
   if (config.agent === ROUTER_AGENT) {
     if (!fs.existsSync(routerPath(root))) {

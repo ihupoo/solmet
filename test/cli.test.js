@@ -118,8 +118,38 @@ const PRD_BODY = `# PRD
 - 不改记录详情页和记录数据结构。
 `;
 
+const SHORT_PRD = `# PRD · 修正按钮文案
+
+## 问题
+
+保存按钮的文案与实际行为不一致，使用者会误以为只保存不关闭。
+
+## 方案
+
+按钮文案改为“保存并关闭”，保存行为不变。
+
+## 人工验收
+
+1. 打开详情页，按钮显示“保存并关闭”。
+
+## 非目标
+
+- 不改变保存逻辑和关闭时机。
+`;
+
 function fillPrd(taskDir, body = PRD_BODY) {
   fs.writeFileSync(path.join(taskDir, "PRD.md"), body, "utf8");
+}
+
+function writeArchivedTask(cwd, meta, body) {
+  const dir = path.join(cwd, ".solmet", "tasks", "archive", meta.id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, "TASK.md"),
+    `${body.trim()}\n\n<!-- solmet\n${JSON.stringify(meta, null, 2)}\n-->\n`,
+    "utf8"
+  );
+  return dir;
 }
 
 function prdWithoutAcceptance() {
@@ -222,6 +252,9 @@ test("non-Qoder agent keeps AGENTS.md only", () => {
   assert.equal(init.status, 0, init.stderr);
   assert.equal(json(init).router, "");
   assert.equal(fs.existsSync(path.join(cwd, ".qoder", "skills", "solmet", "SKILL.md")), false);
+  assert.equal(fs.existsSync(path.join(cwd, "CLAUDE.md")), false);
+  assert.equal(fs.existsSync(path.join(cwd, ".cursor")), false);
+  assert.equal(fs.existsSync(path.join(cwd, ".windsurf")), false);
   const doctor = json(run(cwd, ["doctor", "--json"]));
   assert.ok(doctor.rows.some((row) => row.level === "PASS" && /agent=claude/.test(row.message)));
 });
@@ -305,6 +338,166 @@ test("project map is lazy and brief only points to it when present", () => {
   assert.ok(Buffer.byteLength(after.stdout, "utf8") < 2048);
 });
 
+test("init writes a small generated memory catalog and skips rejected options", () => {
+  const cwd = setup();
+  fs.writeFileSync(
+    path.join(cwd, ".solmet", "spec", "notifications.md"),
+    "# 通知回调约定\n\n生产回调地址是 pg-stg-07.internal，超时 30 秒。\n",
+    "utf8"
+  );
+  const decisions = path.join(cwd, ".solmet", "research", "decisions");
+  fs.mkdirSync(decisions, { recursive: true });
+  fs.writeFileSync(
+    path.join(decisions, "old-option.md"),
+    "# 旧回调方案\n\nREJECTED_ONLY_CONTEXT 旧地址 pg-stg-01.internal。\n",
+    "utf8"
+  );
+
+  const init = run(cwd, ["init"]);
+  assert.equal(init.status, 0, init.stderr);
+  const agents = fs.readFileSync(path.join(cwd, "AGENTS.md"), "utf8");
+  assert.match(agents, /## 记忆目录/);
+  assert.match(agents, /通知回调约定/);
+  assert.match(agents, /pg-stg-07\.internal/);
+  assert.match(agents, /\.solmet\/spec\/notifications\.md/);
+  assert.doesNotMatch(agents, /REJECTED_ONLY_CONTEXT/);
+  const catalog = agents.slice(
+    agents.indexOf("<!-- solmet:catalog:start -->"),
+    agents.indexOf("<!-- solmet:catalog:end -->")
+  );
+  assert.ok(Buffer.byteLength(catalog, "utf8") <= 1536);
+});
+
+test("recall matches exact phrases and returns the current value after a replacement", () => {
+  const cwd = setup();
+  const spec = path.join(cwd, ".solmet", "spec");
+  const callback = path.join(spec, "callback.md");
+  fs.writeFileSync(callback, "# 回调地址\n\n生产回调地址是 pg-stg-07.internal。\n", "utf8");
+  fs.writeFileSync(path.join(spec, "other.md"), "# 测试地址\n\n测试回调地址是 pg-stg-08.internal。\n", "utf8");
+  const decisions = path.join(cwd, ".solmet", "research", "decisions");
+  fs.mkdirSync(decisions, { recursive: true });
+  fs.writeFileSync(path.join(decisions, "old.md"), "# 旧地址\n\nREJECTED 旧地址 pg-stg-07.internal。\n", "utf8");
+
+  const hit = json(run(cwd, ["recall", '"pg-stg-07.internal"', "--json"]));
+  assert.equal(hit.results.length, 1);
+  assert.equal(hit.results[0].path, ".solmet/spec/callback.md");
+  assert.match(hit.note, /代码优先/);
+
+  fs.writeFileSync(callback, "# 回调地址\n\n生产回调地址是 pg-stg-09.internal。\n", "utf8");
+  const stale = json(run(cwd, ["recall", '"pg-stg-07.internal"', "--json"]));
+  assert.equal(stale.results.length, 0);
+  const current = json(run(cwd, ["recall", '"pg-stg-09.internal"', "--json"]));
+  assert.equal(current.results.length, 1);
+  assert.doesNotMatch(JSON.stringify(current.results), /pg-stg-07/);
+});
+
+test("recall reads archived task metadata and journals only on demand", () => {
+  const cwd = setup();
+  const meta = {
+    schema: 1,
+    id: "2026-01-02-rate-limit-cleanup",
+    title: "限流记录清理",
+    request: "清理限流记录",
+    status: "archived",
+    created_at: "2026-01-02T03:04:05.000Z",
+    updated_at: "2026-01-03T04:05:06.000Z",
+    artifacts: { prd: "PRD.md", notes: "NOTES.md", changes: "CHANGES.md" },
+    gates: { spec: { status: "approved" }, verified: { status: "approved" } },
+    checks: [
+      { name: "build", exit_code: 0 },
+      { name: "test", exit_code: 1 },
+    ],
+  };
+  const archived = writeArchivedTask(cwd, meta, "# 限流记录清理\n\n旧任务的解决方式：按天分批删除。\n");
+  fs.writeFileSync(
+    path.join(archived, "PRD.md"),
+    "# PRD · 限流记录清理\n\n## 问题\n\n限流记录过期后占用空间。\n",
+    "utf8"
+  );
+
+  const hit = json(run(cwd, ["recall", "限流记录", "--source", "archive", "--json"]));
+  assert.ok(hit.results.length >= 1);
+  const taskHit = hit.results.find((item) => item.task);
+  assert.ok(taskHit);
+  assert.equal(taskHit.task.status, "archived");
+  assert.equal(taskHit.task.checks, "1/2 passed");
+  assert.equal(taskHit.task.date, "2026-01-02");
+  assert.match(taskHit.task.task, /tasks\/archive/);
+
+  fs.writeFileSync(
+    path.join(cwd, ".solmet", "journal", "2026-01-04.md"),
+    "# 2026-01-04\n\nJOURNAL_ONLY_TOKEN 调试结论：重试两次。\n",
+    "utf8"
+  );
+  const hidden = json(run(cwd, ["recall", "JOURNAL_ONLY_TOKEN", "--json"]));
+  assert.equal(hidden.results.length, 0);
+  const all = json(run(cwd, ["recall", "JOURNAL_ONLY_TOKEN", "--source", "all", "--json"]));
+  assert.equal(all.results.length, 1);
+  assert.equal(all.results[0].source, "journal");
+});
+
+test("doctor warns about oversized memory topics and catalog", () => {
+  const cwd = setup();
+  fs.writeFileSync(
+    path.join(cwd, ".solmet", "spec", "huge.md"),
+    `# 大主题\n\n${"x".repeat(4200)}\n`,
+    "utf8"
+  );
+  const agentsFile = path.join(cwd, "AGENTS.md");
+  fs.writeFileSync(
+    agentsFile,
+    fs.readFileSync(agentsFile, "utf8").replace(
+      "<!-- solmet:catalog:end -->",
+      `${"y".repeat(1600)}\n<!-- solmet:catalog:end -->`
+    ),
+    "utf8"
+  );
+
+  const doctor = json(run(cwd, ["doctor", "--json"]));
+  assert.ok(doctor.rows.some((row) => row.level === "WARN" && /超过 4KB/.test(row.message)));
+  assert.ok(doctor.rows.some((row) => row.level === "WARN" && /记忆目录 .* 超过 1536/.test(row.message)));
+});
+
+test("remember writes memory and journal, refreshes catalog and replaces the same section", () => {
+  const cwd = setup();
+  const first = json(run(cwd, [
+    "remember", "--title", "缓存策略", "--summary", "列表缓存 30 秒；写操作后立即失效。",
+    "--topic", "caching", "--json",
+  ]));
+  assert.equal(first.ok, true);
+  assert.equal(first.memory, ".solmet/research/caching.md");
+  const file = path.join(cwd, ".solmet", "research", "caching.md");
+  assert.match(fs.readFileSync(file, "utf8"), /列表缓存 30 秒/);
+  const journal = fs.readFileSync(path.join(cwd, first.journal), "utf8");
+  assert.match(journal, /Memory: `\.solmet\/research\/caching\.md`/);
+  assert.doesNotMatch(journal, /列表缓存 30 秒/);
+  let agents = fs.readFileSync(path.join(cwd, "AGENTS.md"), "utf8");
+  assert.match(agents, /缓存策略/);
+  assert.equal((agents.match(/caching\.md/g) || []).length, 1);
+
+  const second = json(run(cwd, [
+    "remember", "--title", "缓存策略", "--summary", "列表缓存改为 60 秒；写操作后立即失效。",
+    "--topic", "caching", "--json",
+  ]));
+  assert.equal(second.ok, true);
+  const updated = fs.readFileSync(file, "utf8");
+  assert.match(updated, /列表缓存改为 60 秒/);
+  assert.doesNotMatch(updated, /列表缓存 30 秒/);
+  assert.equal((updated.match(/缓存策略/g) || []).length, 1);
+  agents = fs.readFileSync(path.join(cwd, "AGENTS.md"), "utf8");
+  assert.equal((agents.match(/caching\.md/g) || []).length, 1);
+
+  const tooLong = run(cwd, ["remember", "--title", "长摘要", "--summary", "x".repeat(601)]);
+  assert.equal(tooLong.status, 1);
+  assert.match(tooLong.stderr, /上限 600/);
+  const both = run(cwd, ["remember", "--title", "双写", "--summary", "x", "--topic", "a", "--spec", "b"]);
+  assert.equal(both.status, 1);
+  assert.match(both.stderr, /一个位置/);
+  const escaped = run(cwd, ["remember", "--title", "越界", "--summary", "x", "--topic", "../escape"]);
+  assert.equal(escaped.status, 1);
+  assert.match(escaped.stderr, /越界/);
+});
+
 test("archived alternatives are not surfaced by default recall", () => {
   const cwd = setup();
   startTask(cwd);
@@ -343,7 +536,7 @@ test("help lists the commands", () => {
   const cwd = setup();
   const help = run(cwd, ["--help"]);
   assert.equal(help.status, 0);
-  for (const name of ["init", "start", "status", "brief", "gate", "check", "archive", "map", "doctor", "skill"]) {
+  for (const name of ["init", "start", "status", "brief", "gate", "check", "recall", "remember", "archive", "map", "doctor", "skill"]) {
     assert.match(help.stdout, new RegExp(`solmet ${name}`));
   }
 });
@@ -405,6 +598,25 @@ test("spec gate rejects an incomplete PRD and accepts the manual acceptance list
   const status = json(run(cwd, ["status", "--json"]));
   assert.equal(status.status, "spec-ready");
   assert.equal(status.gates.spec, "approved");
+});
+
+test("a short contract passes the spec gate without optional sections", () => {
+  const cwd = setup();
+  const taskDir = startTask(cwd);
+
+  fillPrd(taskDir, SHORT_PRD.replace("1. 打开详情页，按钮显示“保存并关闭”。", "1. 待补充"));
+  const placeholder = run(cwd, ["gate", "spec", "--approve", "--confirmation", "确认"]);
+  assert.equal(placeholder.status, 1);
+  assert.match(placeholder.stderr, /人工验收/);
+
+  fillPrd(taskDir, SHORT_PRD.replace(/## 非目标[\s\S]*$/, ""));
+  const noScope = run(cwd, ["gate", "spec", "--approve", "--confirmation", "确认"]);
+  assert.equal(noScope.status, 1);
+  assert.match(noScope.stderr, /非目标/);
+
+  fillPrd(taskDir, SHORT_PRD);
+  const approved = run(cwd, ["gate", "spec", "--approve", "--confirmation", "确认"]);
+  assert.equal(approved.status, 0, approved.stderr);
 });
 
 test("gate approval requires the user's exact confirmation", () => {

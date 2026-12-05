@@ -1,6 +1,7 @@
 import path from "node:path";
 import { loadTask, parseArgs, printJson } from "./common.js";
 import { writeChanges } from "../lib/check.js";
+import { refreshAgents } from "../lib/agents.js";
 import { archiveTask } from "../lib/memory.js";
 import { relative } from "../lib/fsx.js";
 import { sha256File } from "../lib/task.js";
@@ -18,6 +19,7 @@ export function runArchive(args) {
     );
   }
   const result = archiveTask(root, task);
+  refreshAgents(root);
   if (flags.json) {
     printJson({
       ok: true,

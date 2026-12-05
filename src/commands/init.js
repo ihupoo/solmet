@@ -48,7 +48,7 @@ export function runInit(args) {
     ensureDir(path.join(statePath, dir));
   }
   writeConfig(root, config);
-  upsertAgentsBlock(root, buildAgentsBlock(config));
+  upsertAgentsBlock(root, buildAgentsBlock(config, root));
   const router = shouldInstallRouter(config) ? writeRouterSkill(root) : "";
   const index = writeIndex(root);
 

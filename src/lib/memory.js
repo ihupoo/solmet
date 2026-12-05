@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { ensureDir, listFiles, nowIso, readText, relative, today, writeText } from "./fsx.js";
+import { ensureDir, listFilesDeep, nowIso, readText, relative, today, writeText } from "./fsx.js";
 import { archiveRoot, readTask, taskFile, writeTask } from "./task.js";
 
 function terms(query) {
@@ -15,42 +15,159 @@ function terms(query) {
   return [...result].slice(0, 24);
 }
 
-function snippet(text, words) {
-  const lines = text.split(/\r?\n/);
-  const index = lines.findIndex((line) => words.some((word) => line.toLowerCase().includes(word)));
-  const start = Math.max(0, index < 0 ? 0 : index - 1);
-  return lines.slice(start, start + 4).join(" ").replace(/\s+/g, " ").slice(0, 260);
+function parseQuery(query) {
+  const phrases = [];
+  const rest = String(query || "").replace(/"([^"]+)"|“([^”]+)”/g, (_match, plain, curly) => {
+    phrases.push(String(plain || curly).trim().toLowerCase());
+    return " ";
+  });
+  return { phrases: phrases.filter(Boolean), terms: terms(rest) };
 }
 
-export function recall(root, query) {
-  const words = terms(query);
-  if (words.length === 0) return [];
-  const candidates = [
-    ...listFiles(path.join(root, ".solmet", "spec"), ".md"),
-    ...listFiles(path.join(root, ".solmet", "research"), ".md"),
-  ].filter(
-    (file) =>
-      !["index.md", "readme.md", "project-context.md"].includes(path.basename(file).toLowerCase())
-  );
-  const scored = candidates.map((file) => {
-    const text = readText(file);
-    const lower = text.toLowerCase();
-    let score = 0;
-    for (const word of words) {
-      const count = lower.split(word).length - 1;
-      score += count * (path.basename(file).toLowerCase().includes(word) ? 3 : 1);
-    }
-    return { file, text, score };
-  });
-  return scored
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
-    .map((item) => ({
-      path: relative(root, item.file),
-      title: path.basename(item.file, ".md"),
-      snippet: snippet(item.text, words),
+function clip(text, limit) {
+  const value = String(text || "");
+  return value.length > limit ? `${value.slice(0, Math.max(0, limit - 1))}…` : value;
+}
+
+function snippet(text, needles, limit) {
+  const lines = String(text || "").replace(/<!-- solmet[\s\S]*?-->/g, "").split(/\r?\n/);
+  const index = lines.findIndex((line) => needles.some((word) => line.toLowerCase().includes(word)));
+  const start = Math.max(0, index < 0 ? 0 : index - 1);
+  return clip(lines.slice(start, start + 4).join(" ").replace(/\s+/g, " ").trim(), limit);
+}
+
+function docTitle(text, file) {
+  const heading = String(text || "").match(/^#\s+(.+?)\s*$/m);
+  const title = heading
+    ? heading[1].replace(/^PRD\s*[·:：-]\s*/i, "").replace(/^变更说明\s*[·:：-]\s*/i, "").trim()
+    : "";
+  return title || path.basename(file, ".md");
+}
+
+function memoryDocs(root) {
+  const state = path.join(root, ".solmet");
+  return [
+    ...listFilesDeep(path.join(state, "spec"), ".md"),
+    ...listFilesDeep(path.join(state, "research"), ".md"),
+  ]
+    .filter((file) => {
+      if (relative(root, file).toLowerCase().includes("/decisions/")) return false;
+      return !["index.md", "readme.md", "project-context.md"].includes(path.basename(file).toLowerCase());
+    })
+    .map((file) => ({
+      file,
+      source: relative(root, file).toLowerCase().startsWith(".solmet/spec/") ? "spec" : "research",
     }));
+}
+
+function archiveDocs(root) {
+  const dir = archiveRoot(root);
+  if (!fs.existsSync(dir)) return [];
+  const docs = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    for (const name of ["TASK.md", "PRD.md", "CHANGES.md"]) {
+      const file = path.join(dir, entry.name, name);
+      if (fs.existsSync(file)) docs.push({ file, source: "archive" });
+    }
+  }
+  return docs;
+}
+
+function journalDocs(root) {
+  return listFilesDeep(path.join(root, ".solmet", "journal"), ".md")
+    .map((file) => ({ file, source: "journal" }));
+}
+
+function archiveTaskMeta(root, file, cache) {
+  let dir = path.dirname(file);
+  const base = archiveRoot(root);
+  while (!fs.existsSync(taskFile(dir))) {
+    const parent = path.dirname(dir);
+    if (parent === dir || path.relative(base, parent).startsWith("..")) return null;
+    dir = parent;
+  }
+  if (cache.has(dir)) return cache.get(dir);
+  let meta;
+  try {
+    ({ meta } = readTask(taskFile(dir)));
+  } catch {
+    return null;
+  }
+  const checks = Array.isArray(meta.checks) ? meta.checks : [];
+  const value = {
+    task: relative(root, dir),
+    date: String(meta.created_at || meta.updated_at || "").slice(0, 10),
+    updated_at: meta.updated_at || "",
+    status: meta.status || "",
+    gates: {
+      spec: meta.gates?.spec?.status || "pending",
+      verified: meta.gates?.verified?.status || "pending",
+    },
+    checks: checks.length
+      ? `${checks.filter((check) => check.exit_code === 0).length}/${checks.length} passed`
+      : "none",
+  };
+  cache.set(dir, value);
+  return value;
+}
+
+function sourceDocs(root, source) {
+  if (source === "memory") return memoryDocs(root);
+  if (source === "archive") return archiveDocs(root);
+  if (source === "all") return [...memoryDocs(root), ...archiveDocs(root), ...journalDocs(root)];
+  return [];
+}
+
+export function recall(root, query, options = {}) {
+  const parsed = parseQuery(query);
+  if (!parsed.phrases.length && !parsed.terms.length) return [];
+  const needles = [...parsed.phrases, ...parsed.terms];
+  const limit = Math.max(1, Number(options.limit) || 3);
+  const maxChars = Math.max(80, Number(options.maxChars) || 300);
+  const cache = new Map();
+  return sourceDocs(root, options.source || "memory")
+    .map((doc) => {
+      const text = readText(doc.file);
+      const lower = text.toLowerCase();
+      let score = 0;
+      for (const phrase of parsed.phrases) {
+        if (!lower.includes(phrase)) return null;
+        score += 12 + Math.min(lower.split(phrase).length - 1, 5);
+      }
+      const name = path.basename(doc.file).toLowerCase();
+      for (const term of parsed.terms) {
+        const count = lower.split(term).length - 1;
+        if (count) score += Math.min(count, 8) * (name.includes(term) ? 3 : 1);
+      }
+      if (score === 0) return null;
+      const stat = fs.statSync(doc.file);
+      return { ...doc, text, score, mtime: stat.mtimeMs, updated_at: stat.mtime.toISOString() };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.score - a.score || b.mtime - a.mtime)
+    .slice(0, limit)
+    .map((item) => {
+      const task = item.source === "archive" ? archiveTaskMeta(root, item.file, cache) : null;
+      return {
+        path: relative(root, item.file),
+        title: docTitle(item.text, item.file),
+        snippet: snippet(item.text, needles, maxChars),
+        source: item.source,
+        updated_at: task?.updated_at || item.updated_at,
+        ...(task
+          ? {
+              task: {
+                task: task.task,
+                date: task.date,
+                status: task.status,
+                gates: task.gates,
+                checks: task.checks,
+              },
+            }
+          : {}),
+      };
+    });
 }
 
 export function appendJournal(root, { title, taskPath, meta }) {

@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { buildCatalog } from "./catalog.js";
+import { readConfig } from "./config.js";
 import { readText, writeText } from "./fsx.js";
 
 const START = "<!-- solmet:start -->";
@@ -12,7 +14,7 @@ const CHECK_LABELS = {
   test: "测试",
 };
 
-export function buildAgentsBlock(config) {
+export function buildAgentsBlock(config, root = "") {
   const commands = config.commands || {};
   const commandLines = Object.entries(commands)
     .filter(([, value]) => value)
@@ -34,11 +36,13 @@ export function buildAgentsBlock(config) {
 7. 实现前运行基线（\`solmet doctor --baseline\`）；检查失败在未改动文件且基线同样失败时，最多一次诊断就停下来问。
 8. 不要修改人工验收预期或放宽断言来通过检查；不要在没有人工确认时运行 gate 或 archive，也不要创建第二套任务状态。
 9. 不用 sed/perl 改配置，不切换全局 Node；共享构建配置的改动必须经用户同意并记录例外。
+10. 问“上次/之前怎么定的”先运行 \`solmet recall "<关键词>"\`；结果是历史记录，以代码为准。
+11. 没有任务的讨论、调试结论或架构决定用 \`solmet remember --title "<主题>" --summary "<结论与依据>"\` 记录，可加 \`--topic\` 或 \`--spec\`；任务内知识仍由 archive 与 \`solmet skill memory-recording\` 负责。
 
 ## 检查命令
 
 ${commandLines}
-
+${root ? `\n${buildCatalog(root)}\n` : ""}
 <!-- solmet:end -->`;
 }
 
@@ -58,6 +62,11 @@ export function upsertAgentsBlock(root, block) {
     writeText(file, existing.trimEnd() + "\n\n" + block + "\n");
   }
   return file;
+}
+
+export function refreshAgents(root) {
+  const config = readConfig(root);
+  return upsertAgentsBlock(root, buildAgentsBlock(config, root));
 }
 
 export function hasAgentsBlock(root) {

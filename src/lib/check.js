@@ -326,20 +326,35 @@ ${exceptionLines}
   return file;
 }
 
+function hasContent(text) {
+  return String(text || "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/待补充/g, "")
+    .trim().length > 0;
+}
+
 export function validateDocs(task) {
   const errors = [];
   const prd = path.join(task.dir, task.meta.artifacts?.prd || "PRD.md");
-  let prdText = "";
-  if (!fs.existsSync(prd)) errors.push("缺少 PRD.md");
-  else {
-    prdText = fs.readFileSync(prd, "utf8");
-    if (prdText.length < 200) errors.push("PRD.md 太短（至少 200 字符）");
-    if (prdText.includes("solmet:draft") || prdText.includes("<任务标题>")) errors.push("PRD.md 仍有草稿标记或占位符");
-    if (!/##\s*(问题|Problem)/i.test(prdText)) errors.push("PRD.md 缺少“问题/Problem”小节");
+  if (!fs.existsSync(prd)) return ["缺少 PRD.md"];
+  const prdText = fs.readFileSync(prd, "utf8");
+  if (prdText.includes("solmet:draft") || prdText.includes("<任务标题>")) {
+    errors.push("PRD.md 仍有草稿标记或占位符");
+  }
+  const required = [
+    ["问题/Problem", ["问题", "Problem"]],
+    ["方案/Solution", ["方案", "Solution", "Approach"]],
+    ["非目标/Out of Scope", ["非目标", "Out of Scope"]],
+  ];
+  for (const [label, names] of required) {
+    if (!hasContent(section(prdText, names))) errors.push(`PRD.md 缺少非空的“${label}”小节`);
   }
   const acceptance = section(prdText, ["人工验收", "Manual Acceptance", "验收清单"]);
-  const items = acceptance.split(/\r?\n/).filter((line) => /^\s*(?:[-*]|\d+\.)\s+\S/.test(line));
-  if (prdText && !acceptance) errors.push("PRD 缺少“人工验收”小节");
-  else if (acceptance && !items.length) errors.push("PRD 的“人工验收”至少需要 1 条可观察项");
+  const items = acceptance
+    .split(/\r?\n/)
+    .filter((line) => /^\s*(?:[-*]|\d+\.)\s+\S/.test(line))
+    .filter((line) => hasContent(line.replace(/^\s*(?:[-*]|\d+\.)\s+/, "")));
+  if (!acceptance) errors.push("PRD 缺少“人工验收”小节");
+  else if (!items.length) errors.push("PRD 的“人工验收”至少需要 1 条可观察项");
   return errors;
 }

@@ -33,7 +33,7 @@ solmet start "列表页增加关键词筛选"
   tasks/active/
   tasks/archive/
   tasks/INDEX.md       # CLI 生成的视图，不是事实源
-AGENTS.md              # 托管块：下一步指针与检查命令
+AGENTS.md              # 托管块：下一步指针、检查命令与记忆目录
 .qoder/skills/solmet/SKILL.md   # Qoder 路由技能（生成物）
 ```
 
@@ -48,7 +48,7 @@ Qoder 项目在 `init` 时生成路由技能：只负责运行 `solmet brief` �
 ```text
 start
   → grill（按设计树分批追问）
-  → spec（薄 PRD + 测试 seam + 人工验收 3–5 条）
+  → spec（薄合同：问题/方案/人工验收/非目标，深度随改动）
   → gate spec（人工确认）
   → implement（先跑基线；在 seam 上 TDD）
   → check（build/typecheck/lint/test + 失败分类 + 证据）
@@ -74,6 +74,8 @@ solmet gate spec --approve [--by <人>] --confirmation "<用户原话>"
 solmet gate spec --reject [--by <人>] --reason "..."
 solmet gate verified --approve [--app-url <URL>] [--by <人>] --confirmation "<用户原话>" [--allow-pre-existing]
 solmet check [--task <path>] [--json]
+solmet recall "<查询>" [--source memory|archive|all] [--limit N] [--max-chars N] [--json]
+solmet remember --title "<主题>" --summary "<结论与依据>" [--topic <research文件>] [--spec <spec文件>] [--json]
 solmet archive [--task <path>] [--force] [--json]
 solmet map [--init|--skeleton] [--json]
 solmet doctor [--root <path>] [--deep] [--baseline [--only <名称>|--all]] [--json]
@@ -94,7 +96,14 @@ solmet skill <name>
 - `.solmet/research/project-context.md`：惰性项目地图，派生缓存，不是事实源；
 - `.solmet/research/`：当前调查与权衡；
 - `.solmet/research/decisions/`：被否/历史方案，默认不召回；
-- `.solmet/journal/`：会话日志，只链接 topic，不复制正文。
+- `.solmet/journal/`：会话日志，只链接 topic，不复制正文；
+- `AGENTS.md` 的“记忆目录”：最近 10 个 spec/research 主题的标题、一句话和路径。它是生成视图，上限 1.5KB，正文以文件为准；`init`、`remember`、`archive` 后自动刷新。
+
+`solmet recall` 按关键词、中文二元组和引号短语在本地检索：默认搜 `spec/research`（排除 `decisions/`），`--source archive` 搜归档任务的 TASK/PRD/CHANGES，`--source all` 再带上 journal。结果标注 `updated_at`、来源；命中归档任务时附带状态、门禁和检查摘要。结果是历史记录，需核对代码。
+
+`solmet remember` 记录没有任务的讨论、调试结论或架构决定：写一条 journal，可选把摘要写入/创建 `--topic`（research）或 `--spec`（spec）主题；`--summary` 上限 600 字符，超限直接报错，不自动截断。任务内知识仍由 `archive + memory-recording` 负责。
+
+记忆卫生：同一事实变了就替换旧值，不追加、不建 `xxx-v2.md`；主机、ID、日期、命令和错误原文原样保留；计数从 TASK 的结构化 `checks` / `gates` 读取；一个事实一个家。详见 `solmet skill memory-recording`。
 
 任务状态只在任务目录的 `TASK.md`；不建全局 ledger，不建 daemon，不建第二套状态。
 
@@ -116,11 +125,16 @@ solmet map --skeleton # 可选：生成一屏静态结构骨架，保留当前�
 
 solmet 只读识别 git/svn：工作副本根、revision、status、改动文件，用于基线溯源和项目地图。它不执行任何 `git` / `svn` 写操作。
 
+## 其他 Agent
+
+`AGENTS.md` 是唯一通用契约；Qoder 由 `init` 生成路由技能。其他 Agent 按需在自身入口文件加一行指针，例如在 `CLAUDE.md` 写“先读 AGENTS.md，按 `solmet brief` 继续”。solmet 不预建平台矩阵、hooks、升级或迁移命令；没有实际使用场景就不生成任何适配文件。
+
 ## 边界
 
 - 不自动提交、不推送、不创建 PR；
 - 不包含测试用例管理、截图证据或远程验收页面；
 - 不包含自动更新、后台服务或多任务队列；
+- `recall` 只做本地词项、中文二元组和引号短语匹配，不调用 embedding、网络或外部数据库；
 - 所有状态保存在项目内，不使用外部数据库。
 
 ## 测试
@@ -129,7 +143,7 @@ solmet 只读识别 git/svn：工作副本根、revision、status、改动文件
 npm test
 ```
 
-测试从 CLI 入口进入，在临时项目中断言任务状态、门禁、检查证据、惰性地图、归档和 doctor 行为。
+测试从 CLI 入口进入，在临时项目中断言任务状态、门禁、检查证据、记忆目录、recall/remember、惰性地图、归档和 doctor 护栏。
 
 ## 参考项目
 

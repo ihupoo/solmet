@@ -67,6 +67,25 @@ export function listFiles(dir, extension = "") {
   }
 }
 
+export function listFilesDeep(dir, extension = "") {
+  const files = [];
+  const walk = (current) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(current, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith(extension)) files.push(full);
+    }
+  };
+  walk(dir);
+  return files;
+}
+
 export function moveDir(source, target) {
   ensureDir(path.dirname(target));
   fs.renameSync(source, target);

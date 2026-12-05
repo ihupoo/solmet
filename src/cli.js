@@ -5,6 +5,8 @@ import { runBrief } from "./commands/brief.js";
 import { runGate } from "./commands/gate.js";
 import { runCheck } from "./commands/check.js";
 import { runArchive } from "./commands/archive.js";
+import { runRecall } from "./commands/recall.js";
+import { runRemember } from "./commands/remember.js";
 import { runDoctor } from "./commands/doctor.js";
 import { runSkill } from "./commands/skill.js";
 import { runMap } from "./commands/map.js";
@@ -21,6 +23,8 @@ const HELP = `solmet ${VERSION}
   solmet gate spec --reject [--by <人>] --reason "..."
   solmet gate verified --approve [--app-url <URL>] [--by <人>] --confirmation "<用户原话>" [--allow-pre-existing]
   solmet check [--task <path>] [--json]
+  solmet recall "<查询>" [--source memory|archive|all] [--limit N] [--max-chars N] [--json]
+  solmet remember --title "<主题>" --summary "<结论与依据>" [--topic <research文件>] [--spec <spec文件>] [--json]
   solmet archive [--task <path>] [--force] [--json]
   solmet map [--init|--skeleton] [--json]
   solmet doctor [--root <path>] [--deep] [--baseline [--only <名称>|--all]] [--json]
@@ -63,6 +67,10 @@ export async function main(argv) {
       return runCheck(rest);
     case "archive":
       return runArchive(rest);
+    case "recall":
+      return runRecall(rest);
+    case "remember":
+      return runRemember(rest);
     case "map":
       return runMap(rest);
     case "doctor":
