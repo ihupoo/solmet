@@ -57,6 +57,22 @@ function childProject(parent) {
 
 const HAS_GIT = spawnSync("git", ["--version"], { encoding: "utf8", windowsHide: true }).status === 0;
 
+function gitProject() {
+  const cwd = project();
+  assert.equal(spawnSync("git", ["init"], { cwd, encoding: "utf8", windowsHide: true }).status, 0);
+  return cwd;
+}
+
+function gitCommit(cwd, message) {
+  assert.equal(spawnSync("git", ["add", "-A"], { cwd, encoding: "utf8", windowsHide: true }).status, 0);
+  const commit = spawnSync(
+    "git",
+    ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-m", message],
+    { cwd, encoding: "utf8", windowsHide: true }
+  );
+  assert.equal(commit.status, 0, commit.stderr);
+}
+
 function run(cwd, args) {
   const result = spawnSync(process.execPath, [BIN, ...args], {
     cwd,
@@ -584,6 +600,18 @@ test("multiple active tasks require --task", () => {
   assert.equal(one.task, first);
 });
 
+test("doctor works while multiple tasks are active and rejects the removed baseline flag", () => {
+  const cwd = setup();
+  assert.equal(run(cwd, ["start", "记录列表增加关键词筛选"]).status, 0);
+  assert.equal(run(cwd, ["start", "记录详情增加导出"]).status, 0);
+  const doctor = json(run(cwd, ["doctor", "--json"]));
+  assert.equal(doctor.ok, true);
+  assert.ok(!doctor.rows.some((row) => /进行中任务/.test(row.message)));
+  const legacy = run(cwd, ["doctor", "--baseline"]);
+  assert.equal(legacy.status, 1);
+  assert.match(legacy.stderr, /doctor --baseline 已移除/);
+});
+
 test("spec gate rejects an incomplete PRD and accepts the manual acceptance list", () => {
   const cwd = setup();
   const taskDir = startTask(cwd);
@@ -697,19 +725,62 @@ test("introduced failures block the verified gate", () => {
   assert.match(blocked.stderr, /blocking|本次引入/);
 });
 
-test("baseline classifies a pre-existing failure and verified gate needs an exception", () => {
-  const cwd = setup();
+test("check records the baseline only on the first clean run", { skip: HAS_GIT ? false : "git 不可用" }, () => {
+  const cwd = gitProject();
+  assert.equal(run(cwd, ["init", "--agent", "qoder"]).status, 0);
+  gitCommit(cwd, "init");
   const taskDir = startTask(cwd);
+  fillPrd(taskDir);
+  assert.equal(run(cwd, ["gate", "spec", "--approve", "--confirmation", "确认"]).status, 0);
+
+  const baseline = json(run(cwd, ["check", "--json"]));
+  assert.equal(baseline.ok, true);
+  assert.equal(baseline.baseline_recorded, true);
+  assert.equal(baseline.checks.length, 4);
+  assert.ok(fs.existsSync(path.join(taskDir, "evidence", "baseline.json")));
+  assert.equal(baseline.status, "spec-ready");
+
+  fs.writeFileSync(path.join(cwd, "feature.txt"), "implemented\n", "utf8");
+  const graded = json(run(cwd, ["check", "--json"]));
+  assert.equal(graded.baseline_recorded, false);
+  assert.equal(graded.ok, true);
+  assert.equal(graded.status, "verifying");
+});
+
+test("check skips the baseline when the working tree already changed", { skip: HAS_GIT ? false : "git 不可用" }, () => {
+  const cwd = gitProject();
+  assert.equal(run(cwd, ["init", "--agent", "qoder"]).status, 0);
+  gitCommit(cwd, "init");
+  const taskDir = startTask(cwd);
+  fillPrd(taskDir);
+  assert.equal(run(cwd, ["gate", "spec", "--approve", "--confirmation", "确认"]).status, 0);
+  fs.writeFileSync(path.join(cwd, "notes.txt"), "edited before the first check\n", "utf8");
+
+  const graded = json(run(cwd, ["check", "--json"]));
+  assert.equal(graded.baseline_recorded, false);
+  assert.equal(fs.existsSync(path.join(taskDir, "evidence", "baseline.json")), false);
+  assert.equal(graded.status, "verifying");
+});
+
+test("baseline classifies a pre-existing failure and verified gate needs an exception", { skip: HAS_GIT ? false : "git 不可用" }, () => {
+  const cwd = gitProject();
   const pkgFile = path.join(cwd, "package.json");
   const pkg = JSON.parse(fs.readFileSync(pkgFile, "utf8"));
   pkg.scripts.build = 'node -e "console.error(\'ERROR: pre-existing build failure\'); process.exit(1)"';
   fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, 2), "utf8");
-  const baseline = run(cwd, ["doctor", "--baseline"]);
-  assert.equal(baseline.status, 0, baseline.stderr);
-  assert.match(baseline.stdout, /基线（baseline）build：exit 1/);
-  assert.ok(fs.existsSync(path.join(taskDir, "evidence", "baseline.json")));
+  assert.equal(run(cwd, ["init", "--agent", "qoder"]).status, 0);
+  gitCommit(cwd, "init with a failing build");
+  const taskDir = startTask(cwd);
   fillPrd(taskDir);
   assert.equal(run(cwd, ["gate", "spec", "--approve", "--confirmation", "确认"]).status, 0);
+
+  const baseline = run(cwd, ["check"]);
+  assert.equal(baseline.status, 0, baseline.stderr);
+  assert.match(baseline.stdout, /基线（baseline）构建（build）：exit 1/);
+  assert.match(baseline.stdout, /基线已记录/);
+  assert.ok(fs.existsSync(path.join(taskDir, "evidence", "baseline.json")));
+
+  fs.writeFileSync(path.join(cwd, "feature.txt"), "implemented\n", "utf8");
   const checked = run(cwd, ["check"]);
   assert.equal(checked.status, 0, checked.stderr);
   assert.match(checked.stdout, /既有失败（pre-existing）/);

@@ -33,7 +33,7 @@ export function buildAgentsBlock(config, root = "") {
 4. 人工门只记录用户明确原话；检查结果由 \`solmet check\` 记录。
 5. \`verifying\` 阶段必须加载 \`solmet skill check\`，按 PRD 的人工验收清单核对；\`--app-url\` 可选。未记录人工确认前不得运行 \`gate verified\`。
 6. 用户可见回复用“中文（English/原命令）”，命令放在代码格式中。
-7. 实现前运行基线（\`solmet doctor --baseline\`）；检查失败在未改动文件且基线同样失败时，最多一次诊断就停下来问。
+7. 实现前先运行 \`solmet check\` 记录基线（任务首次检查且工作区无改动时自动存档，不评分）；然后再改代码。检查失败且在基线中同样失败时，最多一次诊断就停下来问。
 8. 不要修改人工验收预期或放宽断言来通过检查；不要在没有人工确认时运行 gate 或 archive，也不要创建第二套任务状态。
 9. 不用 sed/perl 改配置，不切换全局 Node；共享构建配置的改动必须经用户同意并记录例外。
 10. 问“上次/之前怎么定的”先运行 \`solmet recall "<关键词>"\`；结果是历史记录，以代码为准。

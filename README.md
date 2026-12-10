@@ -80,15 +80,15 @@ solmet recall "<query>" [--source memory|archive|all] [--limit N] [--max-chars N
 solmet remember --title "<topic>" --summary "<conclusion and rationale>" [--topic <research file>] [--spec <spec file>] [--json]
 solmet archive [--task <path>] [--force] [--json]
 solmet map [--init|--skeleton] [--json]
-solmet doctor [--root <path>] [--deep] [--baseline [--only <name>|--all]] [--json]
+solmet doctor [--root <path>] [--deep] [--json]
 solmet skill <name>
 ```
 
 ## Checks and baseline
 
-Run `solmet doctor --baseline` before implementing (it runs only build by default; `--only typecheck` or `--all` is optional). It records commands, exit codes, error summaries, Node/OS, VCS revision, config hash and working-tree state.
+Run `solmet check` once before implementing: on the task's first check, when the project has git/svn and the working tree is clean (excluding `.solmet/` itself), the run is archived as the baseline (`evidence/baseline.json` and the `baseline` field in TASK.md) instead of grading, leaving task state unchanged; run `solmet check` again after the change to grade. The baseline records commands, exit codes, error summaries, Node/OS, VCS revision, config hash and working-tree state.
 
-`solmet check` classifies failures as introduced by this change (new), pre-existing, unrelated, or unknown; only new blocks acceptance. Pre-existing/unrelated failures need `solmet gate verified --allow-pre-existing`, with the signature and reason recorded under "exceptions" in `CHANGES.md`.
+`solmet check` classifies failures as introduced by this change (new), pre-existing, unrelated, or unknown; only new blocks acceptance. Pre-existing/unrelated failures need `solmet gate verified --allow-pre-existing`, with the signature and reason recorded under "exceptions" in `CHANGES.md`. Without a baseline (no VCS, a dirty tree, or not the first check), failures are classified only heuristically by changed files.
 
 Check logs and baselines live in the task's `evidence/` directory.
 
@@ -145,7 +145,7 @@ solmet reads git/svn in a read-only way: working-copy root, revision, status and
 npm test
 ```
 
-Tests enter through the CLI and assert task state, gates, check evidence, the memory catalog, recall/remember, the lazy map, archive and doctor guards in temporary projects.
+Tests enter through the CLI and assert task state, gates, check evidence and the automatic baseline, the memory catalog, recall/remember, the lazy map, archive and doctor guards in temporary projects.
 
 ## References
 

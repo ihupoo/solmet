@@ -8,6 +8,7 @@ disable-model-invocation: true
 
 1. Read the brief and `PRD.md`. The acceptance source is the PRD `人工验收` section.
 2. Run `solmet check`.
+   - On the first check of a task, when the project has git/svn and the working tree is clean (excluding `.solmet/`), the run is archived as the baseline instead of grading; run it again after edits.
    - It runs build/typecheck/lint/test from `.solmet/config.json` and stops at the first failure.
    - Fix only failures introduced by this change. Do not weaken assertions, delete checks, or change the PRD acceptance list to get green.
    - Do not claim a check passed unless its recorded exit code is 0. Read the log path printed by the CLI.

@@ -1,9 +1,32 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadTask, parseArgs, printJson } from "./common.js";
-import { classifyCheck, collectProvenance, runChecks, writeChanges } from "../lib/check.js";
+import { classifyCheck, collectProvenance, runChecks, writeBaseline, writeChanges } from "../lib/check.js";
 import { writeTask } from "../lib/task.js";
 import { checkBi, checkResultBi, classificationBi } from "../lib/labels.js";
+
+function isToolState(file) {
+  return /(^|\/)\.solmet(\/|$)/.test(String(file).replaceAll("\\", "/"));
+}
+
+function recordBaseline(projectRoot, config, task, flags) {
+  const names = Object.keys(config.commands || {})
+    .filter((name) => String(config.commands[name] || "").trim());
+  const { results, file } = writeBaseline(projectRoot, config, task, names);
+  const evidence = path.relative(projectRoot, file).replaceAll(path.sep, "/");
+  if (flags.json) {
+    printJson({ ok: true, baseline_recorded: true, baseline: evidence, checks: results, status: task.meta.status });
+    return 0;
+  }
+  for (const result of results) {
+    const level = result.exit_code === 0 ? "PASS" : "WARN";
+    console.log(`[${level}] 基线（baseline）${checkBi(result.name)}：exit ${result.exit_code}（只记录，不阻塞）`);
+    console.log(`       日志（log）：${result.log}`);
+  }
+  console.log(`基线已记录（baseline recorded）：${evidence}；本次不评分，任务状态不变。`);
+  console.log("下一步（Next action）：按规格实现；完成后再次运行 `solmet check` 进行验收检查。");
+  return 0;
+}
 
 export async function runCheck(args) {
   const { flags } = parseArgs(args);
@@ -13,11 +36,20 @@ export async function runCheck(args) {
   if (meta.gates?.spec?.status !== "approved") {
     throw new Error("规格门禁（spec）尚未通过；先确认 PRD，再写代码");
   }
+  const projectRoot = meta.project_root || root;
+  const firstCheck = !Array.isArray(meta.checks) || meta.checks.length === 0;
+  if (firstCheck && !meta.baseline) {
+    const probe = collectProvenance(projectRoot, config);
+    const external = (probe.changed_files || []).filter((file) => !isToolState(file));
+    if (["git", "svn"].includes(probe.vcs) && external.length === 0) {
+      return recordBaseline(projectRoot, config, task, flags);
+    }
+  }
   if (meta.gates?.verified?.status === "approved") {
     meta.gates.verified = { status: "pending" };
   }
-  const results = runChecks(meta.project_root || root, config, task.dir);
-  const provenance = collectProvenance(meta.project_root || root, config);
+  const results = runChecks(projectRoot, config, task.dir);
+  const provenance = collectProvenance(projectRoot, config);
   const checks = results.map((result) => ({
     ...result,
     classification: classifyCheck(result, meta.baseline, provenance),
@@ -41,6 +73,7 @@ export async function runCheck(args) {
   if (flags.json) {
     printJson({
       ok: canVerify,
+      baseline_recorded: false,
       all_passed: allPassed,
       blocking: blocking.map((check) => check.name),
       checks,
@@ -54,6 +87,9 @@ export async function runCheck(args) {
     console.log(`[${checkResultBi(result.exit_code)}] ${checkBi(result.name)}：\`${result.command}\`${suffix}`);
     console.log(`       日志（log）：${result.log}`);
     if (result.exit_code !== 0 && result.stderr_tail) console.log(result.stderr_tail);
+  }
+  if (!meta.baseline && checks.some((check) => check.exit_code !== 0)) {
+    console.log("提示（note）：本任务没有基线（baseline）；失败只能按改动文件启发式分类。基线只在任务首次检查且工作区无改动（需配置 git/svn）时自动记录。");
   }
   if (canVerify) {
     if (allPassed) {

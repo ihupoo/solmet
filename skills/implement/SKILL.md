@@ -9,7 +9,7 @@ disable-model-invocation: true
 Read `PRD.md`, the current task brief, and `NOTES.md` if it exists.
 
 1. If the spec gate is not approved, stop and ask the user to confirm.
-2. Before the first code edit, run `solmet doctor --baseline` (default build; `--only typecheck` for speed). Record whether the baseline already fails. If it fails in files you are not changing, treat it as pre-existing and do not fix it inside this task.
+2. Before the first code edit, run `solmet check` once to record the baseline. It is archived automatically when this is the task's first check and the working tree is clean (excluding `.solmet/`). Record whether a check already fails; if it fails in files you are not changing, treat it as pre-existing and do not fix it inside this task.
 3. Work one vertical slice at a time at the agreed seam.
 4. Use `tdd` when the seam supports it: red → green → refactor.
 5. Do not change the PRD manual acceptance list, delete checks, or weaken assertions to make the build green.

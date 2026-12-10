@@ -9,8 +9,6 @@ const BOOLEAN = new Set([
   "deep",
   "init",
   "skeleton",
-  "baseline",
-  "all",
   "allow-pre-existing",
 ]);
 

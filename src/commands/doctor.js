@@ -4,7 +4,6 @@ import { spawnSync } from "node:child_process";
 import { configFile, findProjectRoot, readConfig } from "../lib/config.js";
 import { hasAgentsBlock } from "../lib/agents.js";
 import { CATALOG_END, CATALOG_LIMIT, CATALOG_START, memoryTopics } from "../lib/catalog.js";
-import { activeTasks } from "../lib/memory.js";
 import { ROUTER_AGENT, ROUTER_FILE, ROUTER_SCHEMA, readRouterSchema, routerPath } from "../lib/router.js";
 import { VERSION } from "../lib/version.js";
 import { mapFile, parseMapMeta } from "../lib/map.js";
@@ -13,8 +12,6 @@ import { readJson, readText, relative } from "../lib/fsx.js";
 import { SKILL_ROOT } from "../lib/paths.js";
 import { parseArgs, printJson } from "./common.js";
 import { levelBi } from "../lib/labels.js";
-import { writeBaseline } from "../lib/check.js";
-import { findTask } from "../lib/task.js";
 
 function checkNode() {
   const [major, minor] = process.versions.node.split(".").map(Number);
@@ -64,6 +61,9 @@ function checkConfigured(root, command) {
 
 export async function runDoctor(args) {
   const { flags } = parseArgs(args);
+  if (flags.baseline) {
+    throw new Error("doctor --baseline 已移除；基线改为任务首次 `solmet check` 且工作区无改动时自动记录");
+  }
   const root = flags.root
     ? path.resolve(process.cwd(), flags.root)
     : findProjectRoot(process.cwd());
@@ -163,8 +163,6 @@ export async function runDoctor(args) {
       : { level: "WARN", message: "项目地图：元数据无法解析" });
   }
 
-  const activeCount = activeTasks(root).length;
-  rows.push({ level: "PASS", message: `进行中任务：${activeCount}` });
   try {
     const probe = path.join(root, ".solmet", ".doctor");
     fs.writeFileSync(probe, "ok", "utf8");
@@ -172,25 +170,6 @@ export async function runDoctor(args) {
     rows.push({ level: "PASS", message: ".solmet 可写" });
   } catch {
     rows.push({ level: "FAIL", message: ".solmet 不可写" });
-  }
-  if (flags.baseline) {
-    const task = findTask(root);
-    const configured = Object.entries(config.commands || {})
-      .filter(([, command]) => String(command || "").trim())
-      .map(([name]) => name);
-    let names;
-    if (flags.all) names = configured;
-    else if (flags.only) names = [String(flags.only)];
-    else names = configured.includes("build") ? ["build"] : configured.slice(0, 1);
-    if (!names.length) throw new Error("没有可运行的基线命令（no baseline command）；请配置 commands");
-    const { results, file } = writeBaseline(root, config, task, names);
-    for (const result of results) {
-      rows.push({
-        level: result.exit_code === 0 ? "PASS" : "WARN",
-        message: `基线（baseline）${result.name}：exit ${result.exit_code}（只记录，不阻塞）`,
-      });
-    }
-    rows.push({ level: "PASS", message: `基线证据（baseline evidence）：${path.relative(root, file).replaceAll(path.sep, "/")}` });
   }
   rows.push({ level: "PASS", message: `配置：${configFile(root)}` });
   return finish(rows, flags.json);

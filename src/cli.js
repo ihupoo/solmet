@@ -27,7 +27,7 @@ const HELP = `solmet ${VERSION}
   solmet remember --title "<主题>" --summary "<结论与依据>" [--topic <research文件>] [--spec <spec文件>] [--json]
   solmet archive [--task <path>] [--force] [--json]
   solmet map [--init|--skeleton] [--json]
-  solmet doctor [--root <path>] [--deep] [--baseline [--only <名称>|--all]] [--json]
+  solmet doctor [--root <path>] [--deep] [--json]
   solmet skill <name>
 
 流程：
@@ -36,7 +36,7 @@ const HELP = `solmet ${VERSION}
 规则：
   - 纯咨询、解释代码、只读排查不建任务；只有产生代码/文件变更才 start。
   - 所有任务走同一流程。人工门只记录用户明确确认。
-  - check 运行 build/typecheck/lint/test，记录日志与失败分类；changes 是变更说明草稿，不自动提交。
+  - check 运行 build/typecheck/lint/test，记录日志与失败分类；任务首次检查且工作区无改动时自动记录基线（不评分）；changes 是变更说明草稿，不自动提交。
   - 不执行任何 git/svn 写操作；VCS 只读用于基线溯源。
   - 可选：solmet map 是惰性项目地图，默认不预生成，不参与门禁。
   - 用户只需要 init、描述任务和两次确认；其余由 agent 按 brief 执行。

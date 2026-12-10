@@ -170,7 +170,7 @@ export function nextAction(meta) {
     return "编写 PRD 与人工验收清单（`solmet skill spec`）；确认后记录规格门禁（`solmet gate spec --approve --confirmation \"<原话>\"`）";
   }
   if (meta.status === "spec-ready") {
-    return "按规格实现（`solmet skill implement`）；实现前跑基线（`solmet doctor --baseline`），完成后运行检查（`solmet check`）";
+    return "按规格实现（`solmet skill implement`）；实现前先运行检查记录基线（`solmet check`），完成后再次运行检查";
   }
   if (meta.status === "implementing") {
     return "修复检查失败项，再运行检查（`solmet check`）；不要放宽断言";

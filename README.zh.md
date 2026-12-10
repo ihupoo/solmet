@@ -80,15 +80,15 @@ solmet recall "<查询>" [--source memory|archive|all] [--limit N] [--max-chars 
 solmet remember --title "<主题>" --summary "<结论与依据>" [--topic <research文件>] [--spec <spec文件>] [--json]
 solmet archive [--task <path>] [--force] [--json]
 solmet map [--init|--skeleton] [--json]
-solmet doctor [--root <path>] [--deep] [--baseline [--only <名称>|--all]] [--json]
+solmet doctor [--root <path>] [--deep] [--json]
 solmet skill <name>
 ```
 
 ## 检查与基线
 
-实现前运行 `solmet doctor --baseline`（默认只跑 build，`--only typecheck` 或 `--all` 可选）。它记录命令、退出码、错误摘要、Node/OS、VCS revision、配置哈希和工作区状态。
+实现前先运行一次 `solmet check`：任务首次检查、配置了 git/svn 且工作区没有改动（`.solmet/` 自身状态除外）时，这次运行自动存档为基线（`evidence/baseline.json` 与 TASK.md 的 `baseline` 字段），不评分、不改任务状态；实现改动后再运行 `solmet check` 评分。基线记录命令、退出码、错误摘要、Node/OS、VCS revision、配置哈希和工作区状态。
 
-`solmet check` 会把失败分类为本次引入（new）、既有（pre-existing）、无关（unrelated）或待确认（unknown）；只有 new 阻塞验收。既有/无关失败需要 `solmet gate verified --allow-pre-existing`，并在 `CHANGES.md` 的“例外”记录签名和原因。
+`solmet check` 会把失败分类为本次引入（new）、既有（pre-existing）、无关（unrelated）或待确认（unknown）；只有 new 阻塞验收。既有/无关失败需要 `solmet gate verified --allow-pre-existing`，并在 `CHANGES.md` 的“例外”记录签名和原因。没有基线（无 VCS、工作区已有改动或并非首次检查）时，失败只能按改动文件启发式分类。
 
 检查日志与基线放在任务目录的 `evidence/`。
 
@@ -145,7 +145,7 @@ solmet 只读识别 git/svn：工作副本根、revision、status、改动文件
 npm test
 ```
 
-测试从 CLI 入口进入，在临时项目中断言任务状态、门禁、检查证据、记忆目录、recall/remember、惰性地图、归档和 doctor 护栏。
+测试从 CLI 入口进入，在临时项目中断言任务状态、门禁、检查证据与自动基线、记忆目录、recall/remember、惰性地图、归档和 doctor 护栏。
 
 ## 参考项目
 
