@@ -5,6 +5,9 @@ import { loadTask, parseArgs, printJson } from "./common.js";
 import { validateDocs, writeChanges } from "../lib/check.js";
 import { sha256File, sha256Text, writeTask } from "../lib/task.js";
 import { gateBi } from "../lib/labels.js";
+import { readText } from "../lib/fsx.js";
+import { shortTitle } from "../lib/title.js";
+import { writeIndex } from "../lib/memory.js";
 
 function defaultBy() {
   try {
@@ -68,6 +71,8 @@ export function runGate(args) {
     const errors = validateDocs(task);
     if (errors.length) throw new Error(errors.join("\n"));
     const prd = path.join(task.dir, meta.artifacts?.prd || "PRD.md");
+    const heading = shortTitle(meta, readText(prd));
+    if (heading && heading !== meta.title) meta.title = heading;
     meta.gates.spec = {
       status: "approved",
       by,
@@ -135,6 +140,7 @@ export function runGate(args) {
   }
 
   writeTask(task, meta, task.body);
+  if (meta.project_root) writeIndex(meta.project_root);
   if (flags.json) {
     printJson({ ok: true, gate: name, status: "approved", task: task.dir });
     return 0;

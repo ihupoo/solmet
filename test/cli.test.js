@@ -206,6 +206,8 @@ test("init creates memory, agent block and router without copying package assets
   assert.match(agents, /solmet remember/);
   assert.match(agents, /确定要改的，仍必须 start/);
   assert.match(agents, /跳过本轮/);
+  assert.match(agents, /并入进行中任务/);
+  assert.match(agents, /同一轮依次运行/);
 
   const routerFile = path.join(cwd, ".qoder", "skills", "solmet", "SKILL.md");
   assert.ok(fs.existsSync(routerFile));
@@ -217,6 +219,8 @@ test("init creates memory, agent block and router without copying package assets
   assert.match(router, /咨询/);
   assert.match(router, /trivial/);
   assert.match(router, /不要问是否建任务/);
+  assert.match(router, /并入现有任务/);
+  assert.match(router, /同轮完成/);
 
   const config = JSON.parse(fs.readFileSync(path.join(cwd, ".solmet", "config.json"), "utf8"));
   assert.equal(config.product, "solmet");
@@ -649,6 +653,82 @@ test("a short contract passes the spec gate without optional sections", () => {
   fillPrd(taskDir, SHORT_PRD);
   const approved = run(cwd, ["gate", "spec", "--approve", "--confirmation", "确认"]);
   assert.equal(approved.status, 0, approved.stderr);
+});
+
+test("spec gate accepts the target-behavior heading with numbered acceptance items", () => {
+  const cwd = setup();
+  const taskDir = startTask(cwd);
+  fillPrd(
+    taskDir,
+    `# PRD · 列表关键词筛选
+
+## 问题
+
+使用者无法按编号或名称快速定位记录。
+
+## 目标行为
+
+筛选栏输入关键词后只显示匹配记录，清空后恢复全部；与状态筛选可组合。
+
+## 人工验收
+
+- A1. 入口：记录列表；操作：输入编号后查询；预期：只显示匹配记录。
+- A2. 入口：记录列表；操作：清空关键词后查询；预期：恢复全部记录。
+
+## 非目标
+
+- 不做搜索联想。
+`
+  );
+  const approved = run(cwd, ["gate", "spec", "--approve", "--confirmation", "确认"]);
+  assert.equal(approved.status, 0, approved.stderr);
+});
+
+test("spec gate rejects an unfilled A1 placeholder", () => {
+  const cwd = setup();
+  const taskDir = startTask(cwd);
+  fillPrd(
+    taskDir,
+    `# PRD · 修正按钮文案
+
+## 问题
+
+按钮文案与实际行为不一致。
+
+## 目标行为
+
+按钮显示“保存并关闭”。
+
+## 人工验收
+
+- A1. 待补充
+
+## 非目标
+
+- 不改保存逻辑。
+`
+  );
+  const rejected = run(cwd, ["gate", "spec", "--approve", "--confirmation", "确认"]);
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /人工验收/);
+});
+
+test("spec gate adopts the PRD heading as the task title", () => {
+  const cwd = setup();
+  const taskDir = startTask(cwd);
+  fillPrd(taskDir, SHORT_PRD);
+  assert.equal(run(cwd, ["gate", "spec", "--approve", "--confirmation", "确认"]).status, 0);
+  const status = json(run(cwd, ["status", "--json"]));
+  assert.equal(status.title, "修正按钮文案");
+});
+
+test("start restores MSYS-mangled absolute paths in the request", () => {
+  const cwd = setup();
+  const taskDir = startTask(cwd, "C:/Program Files/Git/detect/tasks 的所有接口前需要增加 /api/v1");
+  const text = fs.readFileSync(path.join(taskDir, "TASK.md"), "utf8");
+  const meta = JSON.parse(text.match(/<!-- solmet\n([\s\S]*?)\n-->/)[1]);
+  assert.equal(meta.request, "/detect/tasks 的所有接口前需要增加 /api/v1");
+  assert.match(meta.id, /detect-tasks/);
 });
 
 test("gate approval requires the user's exact confirmation", () => {

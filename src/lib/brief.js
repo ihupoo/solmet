@@ -69,7 +69,7 @@ export function gateQuestion(meta) {
     return "请确认 PRD 的范围、验收标准和人工验收清单；确认后我再开始写代码。";
   }
   if (meta.status === "verifying") {
-    return "请按 PRD 的人工验收清单核对；确认后我再记录验收门禁。";
+    return "请按 PRD 的人工验收清单核对；确认后我记录验收门禁并归档。";
   }
   if (meta.status === "verified") {
     return "任务已验收；确认后我归档。";

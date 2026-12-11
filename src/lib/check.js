@@ -343,17 +343,18 @@ export function validateDocs(task) {
   }
   const required = [
     ["问题/Problem", ["问题", "Problem"]],
-    ["方案/Solution", ["方案", "Solution", "Approach"]],
+    ["目标行为/Target behavior", ["目标行为", "预期行为", "Target Behavior", "Expected Behavior", "方案", "Solution", "Approach"]],
     ["非目标/Out of Scope", ["非目标", "Out of Scope"]],
   ];
   for (const [label, names] of required) {
     if (!hasContent(section(prdText, names))) errors.push(`PRD.md 缺少非空的“${label}”小节`);
   }
   const acceptance = section(prdText, ["人工验收", "Manual Acceptance", "验收清单"]);
+  const itemPrefix = /^\s*(?:[-*]\s+(?:A\d+[.、:：]\s*)?|\d+[.)]\s+|A\d+[.、:：]\s+)/i;
   const items = acceptance
     .split(/\r?\n/)
-    .filter((line) => /^\s*(?:[-*]|\d+\.)\s+\S/.test(line))
-    .filter((line) => hasContent(line.replace(/^\s*(?:[-*]|\d+\.)\s+/, "")));
+    .filter((line) => itemPrefix.test(line))
+    .filter((line) => hasContent(line.replace(itemPrefix, "")));
   if (!acceptance) errors.push("PRD 缺少“人工验收”小节");
   else if (!items.length) errors.push("PRD 的“人工验收”至少需要 1 条可观察项");
   return errors;

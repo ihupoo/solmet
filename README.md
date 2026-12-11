@@ -41,7 +41,7 @@ AGENTS.md              # managed block: next-step pointer, check commands and me
 
 Qoder projects get a router skill at `init`: it only runs `solmet brief` and follows `Next skill`. Other agents use the `AGENTS.md` managed block.
 
-Pure consultation, code explanation and read-only troubleshooting do not create a task. For a trivial 1-10 line change in one file (single behavior, reversible, no interface/data/permission/dependency change), the agent proposes doing it directly and skips the task only after you agree; behavior or decision changes made this way are recorded with `solmet remember`. All other changes go through `solmet start`. Commit `.solmet/`, `AGENTS.md` and the generated router skill to the repository: resume and handoff depend on this state. `tasks/INDEX.md` is a generated view; do not edit it.
+Pure consultation, code explanation and read-only troubleshooting do not create a task. For a trivial 1-10 line change in one file (single behavior, reversible, no interface/data/permission/dependency change), the agent proposes doing it directly and skips the task only after you agree; behavior or decision changes made this way are recorded with `solmet remember`. All other changes go through `solmet start`. A task is scoped by its deliverable, not by the message: follow-ups that continue the current goal without a new acceptance criterion are merged into the active task; a new task starts only for a new acceptance goal. After you confirm the manual acceptance list, the agent records the verified gate and archives the task in the same turn. Commit `.solmet/`, `AGENTS.md` and the generated router skill to the repository: resume and handoff depend on this state. `tasks/INDEX.md` is a generated view; do not edit it.
 
 ## Workflow
 
@@ -50,7 +50,7 @@ There is only one flow:
 ```text
 start
   → grill (batched questions along the design tree)
-  → spec (thin contract: problem/solution/manual acceptance/out-of-scope, depth follows the change)
+  → spec (thin contract: problem/target behavior/manual acceptance/out-of-scope, depth follows the change)
   → gate spec (human confirmation)
   → implement (run the baseline first; TDD at the seam)
   → check (build/typecheck/lint/test + failure classification + evidence)
@@ -60,6 +60,8 @@ start
 ```
 
 - Creating a task is not starting implementation: write code only after the spec and human confirmation.
+- A task is scoped by its deliverable: fixes, rework or re-verification that continue the current goal are merged into the active task instead of starting a new one.
+- After manual acceptance is confirmed, the verified gate and `archive` happen in the same turn; verified tasks are not left unarchived.
 - Human gates only record explicit user confirmation; `--confirmation` is required and `--by` defaults to the OS username.
 - `check` records logs and failure classes: `new` blocks acceptance; `pre-existing` / `unrelated` need `--allow-pre-existing` to record an exception.
 - A passing `check` writes `CHANGES.md`, ready to use as a commit message or PR description draft; solmet never commits or pushes.

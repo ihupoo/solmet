@@ -14,13 +14,19 @@ function template(root, name) {
   return readText(fs.existsSync(projectTemplate) ? projectTemplate : path.join(TEMPLATE_ROOT, name));
 }
 
+const MSYS_PREFIX = /^[A-Za-z]:[\\/]+Program Files[\\/]+Git(?=[\\/])/i;
+
+function normalizeArg(value) {
+  return String(value || "").replace(MSYS_PREFIX, "").replace(/^\\/, "/").trim();
+}
+
 export function runStart(args) {
   const { positional, flags } = parseArgs(args);
   const root = projectRoot(flags);
   const config = readConfig(root);
-  const request = positional.join(" ").trim();
+  const request = normalizeArg(positional.join(" "));
   if (!request) throw new Error('必须提供任务描述，例如：solmet start "列表筛选"');
-  const title = deriveTitle(request, flags.title);
+  const title = deriveTitle(request, normalizeArg(flags.title));
   const id = makeTaskId(title);
   let taskDir = path.join(activeRoot(root), id);
   let counter = 2;

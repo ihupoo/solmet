@@ -6,7 +6,8 @@ description: Write a thin, living spec: intent, acceptance, seams, decisions and
 # Spec writing discipline
 
 - Write what the user should observe and why; do not write a step-by-step implementation.
-- Keep the contract proportional: 问题、方案、人工验收、非目标 are always required; user stories, implementation decisions and seams only when they carry information.
+- Keep the contract proportional: 问题、目标行为、人工验收、非目标 are always required; user stories, implementation decisions and seams only when they carry information.
+- Number manual acceptance items A1, A2…; each states entry, action and expected result.
 - Prefer one high test seam; reuse existing seams before adding new ones.
 - Include out-of-scope and rejected options; these cannot be recovered from code.
 - Do not include file paths or long code snippets; decision-rich prototype fragments are the exception.

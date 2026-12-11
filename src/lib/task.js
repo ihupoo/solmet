@@ -176,7 +176,7 @@ export function nextAction(meta) {
     return "修复检查失败项，再运行检查（`solmet check`）；不要放宽断言";
   }
   if (meta.status === "verifying") {
-    return "按 PRD 的人工验收清单核对；确认后记录验收门禁（`solmet gate verified --approve --confirmation \"<原话>\"`）";
+    return "按 PRD 的人工验收清单核对；确认后记录验收门禁并归档（先 `solmet gate verified --approve --confirmation \"<原话>\"`，随后 `solmet archive`）";
   }
   if (meta.status === "verified") {
     return "任务已验收；归档（`solmet archive`）";

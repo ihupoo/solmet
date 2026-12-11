@@ -41,7 +41,7 @@ AGENTS.md              # 托管块：下一步指针、检查命令与记忆目�
 
 Qoder 项目在 `init` 时生成路由技能：只负责运行 `solmet brief` 并按 `Next skill` 继续。其他 agent 使用 `AGENTS.md` 托管块。
 
-纯咨询、解释代码、只读排查不建任务；1–10 行的单文件可逆小改动会先提议直接改、经你同意后跳过任务（改变行为或决定时用 `solmet remember` 留痕）；其余改动才 `solmet start`。把 `.solmet/`、`AGENTS.md` 和生成的路由技能提交到仓库，中断恢复与交接都依赖这份状态；`tasks/INDEX.md` 是生成视图，不要手改。
+纯咨询、解释代码、只读排查不建任务；1–10 行的单文件可逆小改动会先提议直接改、经你同意后跳过任务（改变行为或决定时用 `solmet remember` 留痕）；其余改动才 `solmet start`。任务按交付划分而不是按消息划分：延续当前目标、无新验收标准的修正/返工/验证并入现有任务，出现新验收目标才新建。你确认人工验收清单后，同一轮记录验收门禁并归档。把 `.solmet/`、`AGENTS.md` 和生成的路由技能提交到仓库，中断恢复与交接都依赖这份状态；`tasks/INDEX.md` 是生成视图，不要手改。
 
 ## 工作流
 
@@ -50,7 +50,7 @@ Qoder 项目在 `init` 时生成路由技能：只负责运行 `solmet brief` �
 ```text
 start
   → grill（按设计树分批追问）
-  → spec（薄合同：问题/方案/人工验收/非目标，深度随改动）
+  → spec（薄合同：问题/目标行为/人工验收/非目标，深度随改动）
   → gate spec（人工确认）
   → implement（先跑基线；在 seam 上 TDD）
   → check（build/typecheck/lint/test + 失败分类 + 证据）
@@ -60,6 +60,8 @@ start
 ```
 
 - 建任务不等于开始实现：规格和人工确认之后才写代码。
+- 任务按交付划分：延续当前目标的修正、返工、验证并入现有任务，不另开新任务。
+- 你确认人工验收后，同一轮完成 verified 门禁与 `archive`，不留下待验收任务堆积。
 - 人工门只记录用户明确确认；`--confirmation` 必填，`--by` 默认系统用户名。
 - `check` 记录检查日志和失败分类：`new` 阻塞验收；`pre-existing` / `unrelated` 需要 `--allow-pre-existing` 记录例外。
 - `check` 通过后生成 `CHANGES.md`，可直接用作 commit message 或 PR 描述草稿；solmet 不提交、不推送。
