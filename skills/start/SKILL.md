@@ -12,9 +12,11 @@ Do not start for pure questions, code explanation, log inspection or read-only i
 
 If the intent is unclear or exploratory, clarify or propose first.
 
-Trivial change (all true: one file, one behavior, reversible, no public interface/data/permission/dependency change, 1-10 lines): propose skipping the task once, e.g. "This is a small change (what); I'll do it directly without a task, OK?" Only skip when the user agrees in this turn; otherwise start the task. For any other change, start the task without asking. After a skipped change that alters behavior or decisions (not plain wording/format), record it with `solmet remember` and still run the relevant typecheck/lint.
+Small change (all true: at most 2 files including styles/tests, at most 30 lines, frontend UI or copy only, reversible, no public interface/data/permission/dependency change): propose skipping the task once, e.g. "This is a small change (what); I'll do it directly without a task, OK?" Only skip when the user agrees in this turn; otherwise start the task. For any other change, start the task without asking. After a skipped change that alters behavior or decisions (not plain wording/format), record it with `solmet remember` and still run the relevant typecheck/lint.
 
 Task boundary is the deliverable, not the message: follow-up fixes, rework or re-verification that continue the current task's goal without a new acceptance criterion belong to the existing task (update its PRD/CHANGES); start a new task only when a new acceptance goal appears.
+
+Authorized direct-run session: when the user explicitly authorizes direct execution for the session (e.g. "just do it this session, no per-task confirmations"), still create tasks and write the PRD, but do not block: announce the task's problem/target behavior/acceptance in one line, record the spec gate with the user's authorization words, and implement immediately. Stop once only for interface/data/permission/dependency changes or irreversible operations. Final acceptance still requires the user's explicit confirmation. The agent must never enter this mode on its own, and it lasts until the user revokes it.
 
 Every task follows the same flow. If the user says this turn should skip the task flow, skip solmet for that turn only; later change requests still start.
 

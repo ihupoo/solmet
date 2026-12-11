@@ -19,6 +19,6 @@ Read the task request, the grill conclusions and the project glossary/ADR notes.
    - out-of-scope;
    - optional sections only when they add information.
 5. Remove the `solmet:draft` marker and every `待补充` placeholder only when the PRD is complete.
-6. Do not write code yet. Show the PRD and the manual acceptance checklist; after explicit user confirmation run `solmet gate spec --approve [--by <人>] --confirmation "<用户原话>"`.
+6. Do not write code yet. Show the PRD and the manual acceptance checklist; after explicit user confirmation run `solmet gate spec --approve [--by <人>] --confirmation "<用户原话>"`. In a user-authorized direct-run session, announce the PRD summary and record the gate with the session authorization words instead of waiting for a per-task confirmation; still stop once before interface/data/permission/dependency or irreversible changes.
 
 If the requirement is ambiguous, go back to `grill` instead of inventing intent in the PRD.

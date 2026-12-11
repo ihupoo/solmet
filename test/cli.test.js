@@ -202,12 +202,15 @@ test("init creates memory, agent block and router without copying package assets
   assert.match(agents, /npm run build/);
   assert.match(agents, /纯咨询/);
   assert.match(agents, /trivial/);
-  assert.match(agents, /1–10 行/);
+  assert.match(agents, /≤2 个文件/);
+  assert.match(agents, /≤30 行/);
   assert.match(agents, /solmet remember/);
   assert.match(agents, /确定要改的，仍必须 start/);
   assert.match(agents, /跳过本轮/);
   assert.match(agents, /并入进行中任务/);
   assert.match(agents, /同一轮依次运行/);
+  assert.match(agents, /直做/);
+  assert.match(agents, /不得自行进入/);
 
   const routerFile = path.join(cwd, ".qoder", "skills", "solmet", "SKILL.md");
   assert.ok(fs.existsSync(routerFile));
@@ -218,9 +221,12 @@ test("init creates memory, agent block and router without copying package assets
   assert.match(router, /Next skill/);
   assert.match(router, /咨询/);
   assert.match(router, /trivial/);
+  assert.match(router, /≤30 行/);
   assert.match(router, /不要问是否建任务/);
   assert.match(router, /并入现有任务/);
   assert.match(router, /同轮完成/);
+  assert.match(router, /直做/);
+  assert.match(router, /不得自行进入/);
 
   const config = JSON.parse(fs.readFileSync(path.join(cwd, ".solmet", "config.json"), "utf8"));
   assert.equal(config.product, "solmet");
